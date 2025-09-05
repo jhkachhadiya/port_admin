@@ -46,6 +46,7 @@ const WorkForm = ({ open, onClose, onSubmit, work, loading, error }) => {
   const [thumbnailPreview, setThumbnailPreview] = useState(null);
   const [imageFiles, setImageFiles] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
+  const [existingImages, setExistingImages] = useState([]); // Track existing images
   const [categories, setCategories] = useState([]);
 
   const {
@@ -87,13 +88,13 @@ const WorkForm = ({ open, onClose, onSubmit, work, loading, error }) => {
       setValue('branding', work.branding || '');
       setValue('category', work.category?._id || '');
       
-      // Set existing images
+      // Set existing images - use Cloudinary URLs directly
       if (work.thumbnails) {
-        setThumbnailPreview(`http://localhost:2000/uploads/${work.thumbnails}`);
+        setThumbnailPreview(work.thumbnails);
       }
       if (work.image && work.image.length > 0) {
-        const previews = work.image.map(img => `http://localhost:2000/uploads/${img}`);
-        setImagePreviews(previews);
+        setExistingImages(work.image);
+        setImagePreviews(work.image);
       }
     } else {
       reset();
@@ -101,6 +102,7 @@ const WorkForm = ({ open, onClose, onSubmit, work, loading, error }) => {
       setThumbnailPreview(null);
       setImageFiles([]);
       setImagePreviews([]);
+      setExistingImages([]);
     }
   }, [work, setValue, reset]);
 
@@ -128,7 +130,19 @@ const WorkForm = ({ open, onClose, onSubmit, work, loading, error }) => {
   };
 
   const removeImage = (index) => {
-    setImageFiles(prev => prev.filter((_, i) => i !== index));
+    // Check if we're removing an existing image or a new file
+    const isExistingImage = index < existingImages.length;
+    
+    if (isExistingImage) {
+      // Remove from existing images
+      setExistingImages(prev => prev.filter((_, i) => i !== index));
+    } else {
+      // Remove from new files (adjust index for new files array)
+      const newFileIndex = index - existingImages.length;
+      setImageFiles(prev => prev.filter((_, i) => i !== newFileIndex));
+    }
+    
+    // Always remove from previews
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -153,9 +167,14 @@ const WorkForm = ({ open, onClose, onSubmit, work, loading, error }) => {
       formData.append('thumbnails', thumbnailFile);
     }
 
-    // Add images
+    // Add new images only (existing images are handled by backend)
     imageFiles.forEach(file => {
       formData.append('image', file);
+    });
+
+    // Add existing images that weren't removed
+    existingImages.forEach(imageUrl => {
+      formData.append('existingImages', imageUrl);
     });
 
     onSubmit(formData);
@@ -167,6 +186,7 @@ const WorkForm = ({ open, onClose, onSubmit, work, loading, error }) => {
     setThumbnailPreview(null);
     setImageFiles([]);
     setImagePreviews([]);
+    setExistingImages([]);
     onClose();
   };
 
